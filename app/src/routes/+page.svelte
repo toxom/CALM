@@ -6,26 +6,35 @@
 	import { currentMode } from '$lib/stores/app';
 	import { showToast } from '$lib/stores/toast';
 	import { hybridQuery } from '$lib/api/client';
+	import { slide } from 'svelte/transition';
+	import { queryEngineVisible } from '$lib/stores/ui';
 	
-    async function handleQuery(query: string, useSystem2: boolean) {
-        console.log('📨 handleQuery called:', { query, useSystem2, mode: $currentMode });
-        try {
-            const result = await hybridQuery(query, $currentMode, useSystem2); 
-            console.log('📦 Received result:', result);
-            addResult(result);
-            showToast('Query processed successfully!');
-        } catch (error) {
-            console.error('💥 Query error:', error);
-            showToast('Query failed: ' + (error as Error).message, 'error');
-        }
+async function handleQuery(query: string, useSystem2: boolean, model: string) {
+    console.log('handleQuery called', { query, useSystem2, model });
+    try {
+        showToast('Searching memory...', 'info');
+        console.log('calling hybridQuery...');
+        const result = await hybridQuery(query, $currentMode, useSystem2, true, 0.5, model);
+        console.log('hybridQuery result:', result);
+        addResult({ ...result, timestamp: Date.now(), mode: $currentMode });
+        setTimeout(() => showToast('Query completed!', 'success'), 100);
+    } catch (error) {
+        console.error('hybridQuery error:', error);
+        showToast('Query failed: ' + (error as Error).message, 'error');
     }
+}
 </script>
 
-<div class="max-w-7xl mx-auto space-y-6">
-	<div class="sticky top-0 z-10 bg-gray-50 pb-6">
-		<QueryEngine onQuery={handleQuery} />
+<div class="space-y-6">
+	<div class="px-2 md:px-6">
+		<ResultList results={$results} />
 	</div>
-	<ResultList results={$results} />
+
+	{#if $queryEngineVisible}
+		<div class="sticky bottom-0 z-10" transition:slide={{ duration: 200 }}>
+			<QueryEngine onQuery={handleQuery} />
+		</div>
+	{/if}
 </div>
 
 <Toast />

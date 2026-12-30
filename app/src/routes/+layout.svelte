@@ -3,23 +3,22 @@
 	import Header from '$lib/components/navigation/Header.svelte';
 	import Sidebar from '$lib/components/navigation/Sidebar.svelte';
 	import Footer from '$lib/components/navigation/Footer.svelte';
-	import { currentView } from '$lib/stores/app';
 	import favicon from '$lib/assets/favicon.svg';
 
 	let { children } = $props();
-	
-	function handleViewChange(view: 'query' | 'patterns' | 'config' | 'logs') {
-		currentView.set(view);
-	}
 </script>
 
 <svelte:head><link rel="icon" href={favicon} /></svelte:head>
 
-<div class="min-h-screen flex flex-col">
+<div class="h-screen flex flex-col">
 	<Header />
-	<Sidebar selectedView={$currentView} onViewChange={handleViewChange} />
-	<main class="flex-1 p-6 bg-gray-50 transition-all duration-300 ml-20">
-		{@render children()}
-	</main>
+	<div class="flex flex-col-reverse md:flex-row flex-1 overflow-hidden bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900">
+		<div class="sticky top-0 md:h-full flex-shrink-0  text-white md:p-0  flex items-center gap-4">
+			<Sidebar />
+		</div>
+		<main class="flex-1 px-0 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 overflow-y-auto pt-0">
+			{@render children()}
+		</main>
+	</div>
 	<Footer />
 </div>
