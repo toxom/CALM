@@ -169,7 +169,7 @@ async function hybridQuery() {
                 
                 ${system1HTML ? `
                     <div style="margin-top: 20px;">
-                        <h4 style="color: #667eea; margin-bottom: 10px;">System 1 Retrieved:</h4>
+                        <h4 style="color: #667eea; margin-bottom: 10px;">SDM retrieved:</h4>
                         ${system1HTML}
                     </div>
                 ` : ''}

@@ -81,9 +81,10 @@
             font-size: 14px;
             font-family: inherit;
             margin-bottom: 10px;
+            color: red !important;
         }
         
-        textarea { min-height: 100px; resize: vertical; }
+        textarea { min-height: 100px; resize: vertical; color: red; }
         
         button {
             background: #667eea;
