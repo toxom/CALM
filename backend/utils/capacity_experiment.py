@@ -52,7 +52,7 @@ sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parent.parent))
 
 from SDMPreMark import get_csv_output_path  # noqa: E402  (reuse existing CSV convention)
-from core.sdm.memory import SparseDistributedMemory  # noqa: E402
+from core.sdm.memory import SparseDistributedMemory, child_rng  # noqa: E402
 from core.sdm.cluster_utils import (  # noqa: E402
     generate_reference_pattern,
     generate_clustered_patterns,
@@ -158,6 +158,7 @@ def run_single_trial(vector_dim, num_locations, item_count, cohesion, r, num_clu
         num_locations=num_locations,
         access_radius=r,
         enforce_min_activation=False,  # clean measurement -- see memory_floor_patch.py
+        seed=int(child_rng(rng).integers(2**32)),  # hard locations seeded, pattern stream untouched
     )
 
     pairs = generate_experiment_patterns(

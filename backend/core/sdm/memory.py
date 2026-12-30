@@ -21,6 +21,13 @@ def sparse_weight(dim: int, sparsity: float) -> int:
     return int(round(dim * sparsity))
 
 
+def child_rng(rng):
+    """An independent generator derived from rng without advancing rng's own
+    stream. Lets a trial seed its SDM (and anything else) reproducibly while
+    the pattern stream drawn from rng stays exactly as it was before seeding."""
+    return np.random.default_rng(rng.bit_generator.seed_seq.spawn(1)[0])
+
+
 class SparseDistributedMemory:
     def __init__(self, vector_dim=1024, num_locations=1000, access_radius=100,
                  enforce_min_activation=True, seed=None):
@@ -191,17 +198,19 @@ class SparseDistributedMemory:
             'read_stats': self.read_stats
         }
 
-def generate_sparse_vector(dim: int, sparsity: float = 0.05) -> np.ndarray:
+def generate_sparse_vector(dim: int, sparsity: float = 0.05, rng=None) -> np.ndarray:
     """
     Generate properly sparse binary vector (unlike your current dense ones)
     
     Args:
         dim: vector dimension
         sparsity: fraction of bits that should be 1 (0.02-0.05 is optimal)
+        rng: optional numpy Generator for reproducible vectors. None (default)
+            uses the global np.random, as before.
     """
     vector = np.zeros(dim, dtype=int)
     num_ones = sparse_weight(dim, sparsity)
-    indices = np.random.choice(dim, num_ones, replace=False)
+    indices = (rng if rng is not None else np.random).choice(dim, num_ones, replace=False)
     vector[indices] = 1
     return vector
 

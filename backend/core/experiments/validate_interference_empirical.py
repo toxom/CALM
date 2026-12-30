@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.append(str(Path(__file__).parent.parent.parent))
-from core.sdm.memory import SparseDistributedMemory, generate_sparse_vector, sparse_weight
+from core.sdm.memory import SparseDistributedMemory, generate_sparse_vector, sparse_weight, child_rng
 
 
 def measure_empirical_interference(
@@ -56,10 +56,12 @@ def measure_empirical_interference(
     for d in distances:
         degradations = []
         for _ in range(trials):
+            trial_rng = child_rng(rng)  # seeds this trial's hard locations and x
             sdm = SparseDistributedMemory(
-                vector_dim=vector_dim, num_locations=num_locations, access_radius=r
+                vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
+                seed=int(trial_rng.integers(2**32)),
             )
-            x = generate_sparse_vector(vector_dim, sparsity=target_sparsity)
+            x = generate_sparse_vector(vector_dim, sparsity=target_sparsity, rng=trial_rng)
 
             flip_idx = rng.choice(vector_dim, size=min(d, vector_dim), replace=False)
             y = x.copy()
@@ -113,10 +115,12 @@ def measure_empirical_activation_overlap(
         fracs = []
         last_counts = None
         for _ in range(trials):
+            trial_rng = child_rng(rng)  # seeds this trial's hard locations and x
             sdm = SparseDistributedMemory(
-                vector_dim=vector_dim, num_locations=num_locations, access_radius=r
+                vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
+                seed=int(trial_rng.integers(2**32)),
             )
-            x = generate_sparse_vector(vector_dim, sparsity=target_sparsity)
+            x = generate_sparse_vector(vector_dim, sparsity=target_sparsity, rng=trial_rng)
             flip_idx = rng.choice(vector_dim, size=min(d, vector_dim), replace=False)
             y = x.copy()
             y[flip_idx] = 1 - y[flip_idx]
@@ -195,8 +199,10 @@ def debug_single_case(vector_dim, num_locations, r, d, seed=0, target_sparsity=0
     1.0 with zero variance) — printing real numbers beats guessing further.
     """
     rng = np.random.default_rng(seed)
-    sdm = SparseDistributedMemory(vector_dim=vector_dim, num_locations=num_locations, access_radius=r)
-    x = generate_sparse_vector(vector_dim, sparsity=target_sparsity)
+    trial_rng = child_rng(rng)
+    sdm = SparseDistributedMemory(vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
+                                  seed=int(trial_rng.integers(2**32)))
+    x = generate_sparse_vector(vector_dim, sparsity=target_sparsity, rng=trial_rng)
     flip_idx = rng.choice(vector_dim, size=min(d, vector_dim), replace=False)
     y = x.copy()
     y[flip_idx] = 1 - y[flip_idx]
@@ -233,8 +239,10 @@ def find_working_radius(vector_dim, num_locations, seed=0):
     print(f"{'r':>6} {'match_ratio (self-recall)':>28}")
     print("-" * 36)
     for r in candidates:
-        sdm = SparseDistributedMemory(vector_dim=vector_dim, num_locations=num_locations, access_radius=r)
-        x = generate_sparse_vector(vector_dim, sparsity=0.03)
+        trial_rng = child_rng(rng)
+        sdm = SparseDistributedMemory(vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
+                                      seed=int(trial_rng.integers(2**32)))
+        x = generate_sparse_vector(vector_dim, sparsity=0.03, rng=trial_rng)
         sdm.write(x)
         recalled, _ = sdm.read(x)
         match = float(np.mean(x == recalled))

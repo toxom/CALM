@@ -78,7 +78,7 @@ sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parent.parent))
 
 from SDMPreMark import get_csv_output_path  # noqa: E402
-from core.sdm.memory import SparseDistributedMemory  # noqa: E402
+from core.sdm.memory import SparseDistributedMemory, child_rng  # noqa: E402
 from core.sdm.adaptive_radius import AdaptiveRadiusSDM  # noqa: E402
 from core.sdm.cluster_utils import generate_clustered_patterns  # noqa: E402
 from capacity_experiment import compute_recall_metrics, _summarize  # noqa: E402
@@ -135,13 +135,18 @@ def run_trial(item_count: int, cohesion: float, noise_level: float, r_max: int, 
     reference, members = generate_clustered_patterns(vector_dim, w, cohesion, item_count, rng=rng)
     queries = [make_noisy_query(m, w, noise_level, rng) for m in members]
 
+    # One seed per trial, shared by all three memories: identical hard
+    # locations, so the comparison differs only in the read/write mechanism.
+    sdm_seed = int(child_rng(rng).integers(2**32))
     adaptive_mem = AdaptiveRadiusSDM(vector_dim=vector_dim, num_locations=num_locations,
                                       access_radius=r_max, enforce_min_activation=False,
-                                      r_min=r_min, r_max=r_max, beta=beta)
+                                      r_min=r_min, r_max=r_max, beta=beta, seed=sdm_seed)
     base_rmax_mem = SparseDistributedMemory(vector_dim=vector_dim, num_locations=num_locations,
-                                             access_radius=r_max, enforce_min_activation=False)
+                                             access_radius=r_max, enforce_min_activation=False,
+                                             seed=sdm_seed)
     base_rmin_mem = SparseDistributedMemory(vector_dim=vector_dim, num_locations=num_locations,
-                                             access_radius=r_min, enforce_min_activation=False)
+                                             access_radius=r_min, enforce_min_activation=False,
+                                             seed=sdm_seed)
 
     for m in members:
         adaptive_mem.write(m)
