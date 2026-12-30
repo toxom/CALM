@@ -93,8 +93,14 @@ def main():
 
     rows = []
     t0 = time.time()
+    total_steps = len(CONFIGS) * len(R_RANGE)
+    step = 0
+    print(f"E-01: {total_steps} (weights, r) steps; Rust comparison "
+          f"{'on, ' + str(args.samples) + ' samples' if args.samples > 0 and have_rust else 'off'}", flush=True)
     for w_a, w_p in CONFIGS:
         for r in R_RANGE:
+            step += 1
+            print(f"  [{step:>2}/{total_steps}] w_addr={w_a} w={w_p} r={r}  elapsed {time.time() - t0:5.1f}s", flush=True)
             p_r, _, _ = activation(N, w_a, w_p, w_p, 0, r)
             for n11 in N11_GRID + [w_p]:
                 if n11 > w_p:
@@ -111,6 +117,7 @@ def main():
                     row["O_rust"] = mc
                 rows.append(row)
 
+    print("Checking monotonicity in n11 ...", flush=True)
     # monotonicity of O in n11 (I-26), checked on all n11 = 0..w at r = 56, 58, 60
     viol = []
     for w_a, w_p in CONFIGS:
