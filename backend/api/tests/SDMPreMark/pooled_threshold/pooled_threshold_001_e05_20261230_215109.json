@@ -1,0 +1,45 @@
+{
+  "experiment": "e05_pooled_threshold",
+  "csv": "pooled_threshold_001_e05_20261230_215109.csv",
+  "commit": "10034361287298f764db7d834a42d72341d3ee73",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.11.5",
+  "numpy": "2.4.5",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "pooled_N_values": [
+      4,
+      8,
+      12,
+      16,
+      20,
+      24,
+      28,
+      32,
+      36,
+      40
+    ],
+    "num_clusters": [
+      1,
+      4
+    ],
+    "r_values": [
+      56,
+      58,
+      60
+    ],
+    "cohesion": 0.0,
+    "cross_cohesion": 0.05,
+    "seeds": 20,
+    "collapse_criterion": "mean active-bit recall crosses 0.5, linear interpolation",
+    "enforce_min_activation": false,
+    "address_weight": 31,
+    "pattern_weight": 31,
+    "n11_mean_measured": 0.9734,
+    "n11_pairs": 87000
+  },
+  "seconds": 181.2,
+  "written": "2026-12-30T21:54:10"
+}
