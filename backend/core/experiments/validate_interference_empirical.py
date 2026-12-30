@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.append(str(Path(__file__).parent.parent.parent))
-from core.sdm.memory import SparseDistributedMemory, generate_sparse_vector
+from core.sdm.memory import SparseDistributedMemory, generate_sparse_vector, sparse_weight
 
 
 def measure_empirical_interference(
@@ -149,7 +149,7 @@ def measure_empirical_activation_overlap(
     return results, bit_counts
 
 
-def compare_activation_overlap_against_model(results, x_examples, vector_dim, r, w_addr=30):
+def compare_activation_overlap_against_model(results, x_examples, vector_dim, r, w_addr=None):
     """Apples-to-apples comparison against the FIXED-WEIGHT sparse-address
     model, which matches SparseDistributedMemory's real address generation
     exactly (np.random.choice(..., replace=False) — a fixed cardinality,
@@ -158,6 +158,8 @@ def compare_activation_overlap_against_model(results, x_examples, vector_dim, r,
     (std≈7.5 predicted vs. std≈1.8-2.1 observed), enough to flip a
     near-threshold prediction from ~68% to ~100% overlap. x_examples
     supplies one representative (n11, n10, n01, n00) tuple per distance."""
+    if w_addr is None:
+        w_addr = sparse_weight(vector_dim, 0.03)
     try:
         import sdm_core
     except ImportError:
@@ -242,7 +244,7 @@ def find_working_radius(vector_dim, num_locations, seed=0):
 if __name__ == "__main__":
     vector_dim = 1024
     num_locations = 1000
-    w_addr = int(vector_dim * 0.03)  # matches _generate_addresses' hardcoded target_sparsity
+    w_addr = sparse_weight(vector_dim, 0.03)  # matches _generate_addresses' hardcoded target_sparsity
 
     print("Step 1: probing for a working radius (self-recall, no interference yet)\n")
     find_working_radius(vector_dim, num_locations)

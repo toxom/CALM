@@ -9,6 +9,18 @@ import re
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def sparse_weight(dim: int, sparsity: float) -> int:
+    """Number of ones in a fixed-weight sparse vector of length dim.
+
+    Single source of truth for the pattern/address weight w. Rounds to the
+    nearest integer (1024 * 0.03 = 30.72 -> 31), matching the Rust phase
+    sweep in utils/SDMPreMark.py and the paper. It used to truncate (30).
+    """
+    return int(round(dim * sparsity))
+
+
 class SparseDistributedMemory:
     def __init__(self, vector_dim=1024, num_locations=1000, access_radius=100,
                  enforce_min_activation=True, seed=None):
@@ -63,7 +75,7 @@ class SparseDistributedMemory:
         #Ssparse implementation for low sparsity (optimal)
         addresses = np.zeros((self.num_locations, self.vector_dim), dtype=int)
         for i in range(self.num_locations):
-            num_ones = int(self.vector_dim * target_sparsity)
+            num_ones = sparse_weight(self.vector_dim, target_sparsity)
             if num_ones > 0:  # Avoiding empty vectors
                 indices = self._rng.choice(self.vector_dim, num_ones, replace=False)
                 addresses[i, indices] = 1
@@ -188,7 +200,7 @@ def generate_sparse_vector(dim: int, sparsity: float = 0.05) -> np.ndarray:
         sparsity: fraction of bits that should be 1 (0.02-0.05 is optimal)
     """
     vector = np.zeros(dim, dtype=int)
-    num_ones = int(dim * sparsity)
+    num_ones = sparse_weight(dim, sparsity)
     indices = np.random.choice(dim, num_ones, replace=False)
     vector[indices] = 1
     return vector
