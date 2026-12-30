@@ -1,0 +1,5 @@
+vector_dim,w_concept,w_attribute,cohesion,n_distractors,num_locations,r,n_trials,accuracy
+1024,16,15,0.7,2,1000,58,10,0.8
+1024,16,15,0.7,10,1000,58,10,0.7
+1024,16,15,1.0,2,1000,58,10,1.0
+1024,16,15,1.0,10,1000,58,10,1.0

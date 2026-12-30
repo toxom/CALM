@@ -1,0 +1,5 @@
+vector_dim,num_locations,r,n_items,n_clusters,n_trials,mean_measured_cohesion,mean_active_recall,std_active_recall,mean_active_precision,mean_distinguishing_recall,n_distinguishing_samples,frac_recall_failure,mean_confidence,mean_match_ratio
+1024,1000,51,15,3,15,0.6344,0.6436,0.3956,0.7473,0.5409,225,0.5511,1.412,0.9886
+1024,1000,52,15,3,15,0.6344,0.6069,0.4039,0.721,0.4925,225,0.5733,1.6862,0.9875
+1024,1000,53,15,3,15,0.6344,0.7075,0.1402,0.932,0.3704,225,0.8889,3.0485,0.9897
+1024,1000,54,15,3,15,0.6344,0.7174,0.1386,0.9398,0.3905,225,0.8711,2.8584,0.9902

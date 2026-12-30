@@ -1,0 +1,7 @@
+vector_dim,num_locations,item_count,cohesion,noise_level,r_max,r_min,beta,n_trials,adaptive_mean_recall,adaptive_std_recall,adaptive_mean_distinguishing,base_rmax_mean_recall,base_rmax_std_recall,base_rmax_mean_distinguishing,base_rmin_mean_recall,base_rmin_std_recall,base_rmin_mean_distinguishing
+1024,1000,10,0.3,0.0,58,54,0.3,3,0.1968,0.0466,0.0061,0.1731,0.0395,0.0,1.0,0.0,1.0
+1024,1000,10,0.3,0.3,58,54,0.3,3,0.1495,0.0467,0.003,0.114,0.0469,0.0,0.872,0.291,0.85
+1024,1000,10,0.3,0.6,58,54,0.3,3,0.1,0.0394,0.0,0.086,0.0376,0.0,0.4398,0.4315,0.3833
+1024,1000,20,0.3,0.0,58,54,0.3,3,0.0672,0.0422,0.0,0.0559,0.0381,0.0,1.0,0.0,1.0
+1024,1000,20,0.3,0.3,58,54,0.3,3,0.0446,0.027,0.0,0.029,0.0274,0.0,0.6349,0.4079,0.5636
+1024,1000,20,0.3,0.6,58,54,0.3,3,0.0113,0.0154,0.0,0.0102,0.015,0.0,0.2914,0.3625,0.2136
