@@ -11,7 +11,7 @@ import logging
 logger = logging.getLogger(__name__)
 class SparseDistributedMemory:
     def __init__(self, vector_dim=1024, num_locations=1000, access_radius=100,
-                 enforce_min_activation=True):
+                 enforce_min_activation=True, seed=None):
         """
         Enhanced SDM with better sparsity control and analysis capabilities.
 
@@ -26,7 +26,13 @@ class SparseDistributedMemory:
                 function of access_radius -- with the floor on, small-r
                 or low-cohesion measurements are silently propped up by
                 the fallback rather than reflecting radius alone.
+            seed: Seed for the hard-location addresses. None (default)
+                draws fresh entropy, as before. An int makes the address
+                matrix reproducible; it is stored in self.seed so result
+                manifests can record it.
         """
+        self.seed = seed
+        self._rng = np.random.default_rng(seed)
         self.vector_dim = vector_dim
         self.num_locations = num_locations
         self.access_radius = access_radius
@@ -52,14 +58,14 @@ class SparseDistributedMemory:
         """
         # Dense implementation for high sparsity (backward compatibility)
         if target_sparsity >= 0.1:
-            return np.random.randint(2, size=(self.num_locations, self.vector_dim))
+            return self._rng.integers(2, size=(self.num_locations, self.vector_dim))
         
         #Ssparse implementation for low sparsity (optimal)
         addresses = np.zeros((self.num_locations, self.vector_dim), dtype=int)
         for i in range(self.num_locations):
             num_ones = int(self.vector_dim * target_sparsity)
             if num_ones > 0:  # Avoiding empty vectors
-                indices = np.random.choice(self.vector_dim, num_ones, replace=False)
+                indices = self._rng.choice(self.vector_dim, num_ones, replace=False)
                 addresses[i, indices] = 1
         return addresses
 
