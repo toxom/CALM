@@ -93,9 +93,10 @@ class AdaptiveRadiusSDM(SparseDistributedMemory):
 
     def __init__(self, vector_dim=1024, num_locations=1000, access_radius=56,
                  enforce_min_activation=True, r_min: float = 51, r_max: float = 53,
-                 beta: float = 0.3):
+                 beta: float = 0.3, seed=None):
         super().__init__(vector_dim=vector_dim, num_locations=num_locations,
-                          access_radius=access_radius, enforce_min_activation=enforce_min_activation)
+                          access_radius=access_radius, enforce_min_activation=enforce_min_activation,
+                          seed=seed)
         if r_min > r_max:
             raise ValueError(f"r_min ({r_min}) must be <= r_max ({r_max})")
         if access_radius < r_max:
