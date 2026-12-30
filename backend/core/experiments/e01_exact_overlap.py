@@ -163,8 +163,17 @@ def main():
     sat = {(w_a, w_p): w_a + w_p for w_a, w_p in CONFIGS}
     print("Saturation (all locations active, O = 1) from r >= w_addr + w_pat:", sat)
     if manifest["rust_compared"]:
-        errs = [abs(x["O"] - x["O_rust"]) for x in rows if x.get("O_rust") is not None and x["O"] is not None and x["O_rust"] >= 0]
-        print(f"\nRust vs exact: {len(errs)} points, max abs err {max(errs):.4f}, mean {sum(errs)/len(errs):.4f}")
+        pts = [x for x in rows if x.get("O_rust") is not None and x["O"] is not None and x["O_rust"] >= 0]
+        zs, thin = [], 0
+        for x in pts:
+            k = x["p_x"] * args.samples  # expected number of active samples
+            if k < 30:
+                thin += 1
+                continue
+            se = (max(x["O"] * (1 - x["O"]), 1e-9) / k) ** 0.5
+            zs.append(abs(x["O"] - x["O_rust"]) / se)
+        print(f"\nRust vs exact: {len(zs)} points with >= 30 active samples, worst z = {max(zs):.2f}, "
+              f"{sum(z > 3 for z in zs)} above 3 standard errors; {thin} thin points excluded (too few active samples)")
     print(f"\nWrote {out / (base + '.csv')}")
 
 
