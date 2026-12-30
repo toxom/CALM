@@ -40,10 +40,14 @@ def get_csv_output_path(test_type: str, description: str = ""):
     max_num = 0
     for file in existing_files:
         try:
-            # Extract number from filename like "focused_001_20241225_123456.csv"
-            parts = file.stem.split('_')
-            if len(parts) >= 2 and parts[1].isdigit():
-                max_num = max(max_num, int(parts[1]))
+            # Strip the (possibly multi-word) test_type prefix first, so
+            # test_types containing underscores (e.g. "phase_diagram")
+            # don't throw off the split — remainder looks like
+            # "001_cluster_sweep_20260809_190022".
+            remainder = file.stem[len(test_type) + 1:]
+            num_str = remainder.split('_')[0]
+            if num_str.isdigit():
+                max_num = max(max_num, int(num_str))
         except (ValueError, IndexError):
             continue
     
@@ -380,11 +384,166 @@ def test_sparse_only():
             print(f"Dim {vector_dim}: {actual_sparsity*100:.1f}% sparsity, "
                   f"match={summary['match_ratio']:.3f} {status}")
 
+def run_phase_diagram_sweep():
+    """
+    Run the clustered-SDM phase diagram sweep (R3 paper, Section 7) via the
+    sdm_core Rust extension, and write results using the same organized
+    CSV convention as the other benchmark modes.
+
+    Built on the validated fixed-weight sparse-address model (both data
+    patterns and hard-location addresses modeled as fixed-cardinality
+    sparse vectors, matching how this codebase actually generates them —
+    see backend/core/experiments/validate_interference_empirical.py for
+    the validation this is built on). cohesion/cross_cohesion are
+    shared-ones fractions in [0,1], not raw Hamming distances. r_values are
+    computed from the actual address-distance distribution (see below),
+    not a fixed guess — that distribution concentrates far more tightly
+    than earlier estimates assumed, so a blind range reliably misses the
+    transition band entirely.
+    """
+    try:
+        import sdm_core
+    except ImportError:
+        print("sdm_core not built. From backend/core/sdm_rs run: maturin develop --release")
+        return
+
+    vector_dim = 1024
+    w_data = round(vector_dim * 0.03)  # matches generate_sparse_vector's real default
+    w_addr = round(vector_dim * 0.03)  # matches _generate_addresses' real default
+    cohesion_values = [0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.85, 0.95, 1.0]
+    cross_cohesion_values = [0.0, 0.02, 0.05, 0.1, 0.2, 0.4]
+
+    # r_values computed from the actual distance distribution, not guessed —
+    # this distribution concentrates tightly (std of only a few units at
+    # these parameters), so a blind range reliably misses the transition
+    # band. See core/experiments/smoke_test_phase_sweep.py for how this was
+    # discovered (a blind r=[20,...,90] range produced entirely
+    # 'insufficient_data'/saturated results, not a real measurement).
+    mean_dist, std_dist = sdm_core.address_distance_mean_std(n=vector_dim, w_addr=w_addr, w_pattern=w_data)
+    r_values = sorted({round(mean_dist + k * std_dist) for k in [-4, -3, -2, -1, 0, 1, 2, 3, 4]})
+    r_values = [r for r in r_values if r > 0]
+    samples_per_point = 20000
+
+    total_configs = len(cohesion_values) * len(cross_cohesion_values) * len(r_values)
+    print(f"Phase diagram sweep: {total_configs} grid points, "
+          f"{samples_per_point} MC samples each")
+    print(f"n={vector_dim}, w_data={w_data}, w_addr={w_addr}")
+
+    csv_output_path = get_csv_output_path("phase_diagram", "cluster_sweep")
+
+    start_time = time.perf_counter()
+    points = sdm_core.run_phase_sweep(
+        n=vector_dim,
+        w_data=w_data,
+        w_addr=w_addr,
+        cohesion_values=cohesion_values,
+        cross_cohesion_values=cross_cohesion_values,
+        r_values=r_values,
+        samples_per_point=samples_per_point,
+    )
+    duration = time.perf_counter() - start_time
+    print(f"Sweep complete in {duration:.1f}s ({total_configs} points)")
+
+    with open(csv_output_path, mode="w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(
+            ["vector_dim", "w_data", "w_addr", "cohesion", "cross_cohesion", "r",
+             "intra_overlap", "cross_overlap", "regime"]
+        )
+        for p in points:
+            writer.writerow([
+                vector_dim, w_data, w_addr, p["cohesion"], p["cross_cohesion"], p["r"],
+                p["intra_overlap"], p["cross_overlap"], p["regime"],
+            ])
+
+    regime_counts = {}
+    for p in points:
+        regime_counts[p["regime"]] = regime_counts.get(p["regime"], 0) + 1
+    print(f"Regime distribution: {regime_counts}")
+
+def run_multiscale_phase_sweep():
+    """
+    Run the clustered-SDM phase diagram sweep at several vector dimensions
+    to test whether the stable/blending/contamination transition structure
+    is stable across scale (R3 paper, checklist item: multi-scale sweep),
+    rather than a property specific to n=1024.
+ 
+    Each scale gets its own r_values, computed from that scale's actual
+    address-distance distribution via address_distance_mean_std — the
+    transition band shifts with n, so a single r range across all scales
+    would miss it at most of them (same reasoning as
+    run_phase_diagram_sweep's r_values, just repeated per scale).
+    """
+    try:
+        import sdm_core
+    except ImportError:
+        print("sdm_core not built. From backend/core/sdm_rs run: maturin develop --release")
+        return
+ 
+    # Scales to test. w derived at the same 3% target_sparsity used
+    # elsewhere in this codebase (_generate_addresses, generate_sparse_vector),
+    # so each scale stays comparable to the existing n=1024 result rather
+    # than introducing a second free variable.
+    scales = [512, 1024, 2048]
+    cohesion_values = [0.0, 0.1, 0.2, 0.3, 0.5, 0.7, 0.85, 0.95, 1.0]
+    cross_cohesion_values = [0.0, 0.02, 0.05, 0.1, 0.2, 0.4]
+    samples_per_point = 20000
+ 
+    csv_output_path = get_csv_output_path("multiscale", "phase_sweep")
+ 
+    with open(csv_output_path, mode="w", newline="") as file:
+        writer = csv.writer(file)
+        writer.writerow(
+            ["vector_dim", "w_data", "w_addr", "cohesion", "cross_cohesion", "r",
+             "intra_overlap", "cross_overlap", "regime"]
+        )
+ 
+        for vector_dim in scales:
+            w = round(vector_dim * 0.03)
+ 
+            mean_dist, std_dist = sdm_core.address_distance_mean_std(n=vector_dim, w_addr=w, w_pattern=w)
+            r_values = sorted({round(mean_dist + k * std_dist) for k in [-4, -3, -2, -1, 0, 1, 2, 3, 4]})
+            r_values = [r for r in r_values if r > 0]
+ 
+            total_configs = len(cohesion_values) * len(cross_cohesion_values) * len(r_values)
+            print(f"Scale n={vector_dim}, w={w}: r_values={r_values} ({total_configs} grid points)")
+ 
+            start_time = time.perf_counter()
+            points = sdm_core.run_phase_sweep(
+                n=vector_dim,
+                w_data=w,
+                w_addr=w,
+                cohesion_values=cohesion_values,
+                cross_cohesion_values=cross_cohesion_values,
+                r_values=r_values,
+                samples_per_point=samples_per_point,
+            )
+            duration = time.perf_counter() - start_time
+            print(f"  done in {duration:.1f}s ({total_configs} points)")
+ 
+            for p in points:
+                writer.writerow([
+                    vector_dim, w, w, p["cohesion"], p["cross_cohesion"], p["r"],
+                    p["intra_overlap"], p["cross_overlap"], p["regime"],
+                ])
+ 
+            regime_counts = {}
+            for p in points:
+                regime_counts[p["regime"]] = regime_counts.get(p["regime"], 0) + 1
+            print(f"  regime distribution: {regime_counts}")
+ 
+    print(f"Multi-scale sweep complete -> {csv_output_path}")
+ 
 if __name__ == "__main__":
     import sys
-    
+ 
     if len(sys.argv) > 1:
-        mode = sys.argv[1]
+        mode_map = {"1": "comprehensive", "2": "focused", "3": "critical",
+                    "4": "compare", "5": "validate", "6": "phase_diagram",
+                    "7": "multiscale"}
+        arg = sys.argv[1]
+        mode = mode_map.get(arg, arg)
+        choice = arg
     else:
         print("Choose benchmark mode:")
         print("1. comprehensive - Full parameter sweep (long runtime)")
@@ -392,15 +551,17 @@ if __name__ == "__main__":
         print("3. critical - Critical radius mapping (precise)")
         print("4. compare - Dense vs Sparse comparison (quick)")
         print("5. validate - Confirm sparse encoding is working")
-        choice = input("Enter choice (1/2/3/4/5): ").strip()
-        mode = {"1": "comprehensive", "2": "focused", "3": "critical", 
-               "4": "compare", "5": "validate"}.get(choice, "focused")
-    
-    # DEBUG: Show what mode was selected
-    print(f"DEBUG: choice='{choice}' → mode='{mode}'")
+        print("6. phase_diagram - Clustered SDM phase diagram sweep (R3)")
+        print("7. multiscale - Phase diagram sweep across multiple (n,w) scales (R3)")
+        choice = input("Enter choice (1/2/3/4/5/6/7): ").strip()
+        mode = {"1": "comprehensive", "2": "focused", "3": "critical",
+                "4": "compare", "5": "validate", "6": "phase_diagram",
+                "7": "multiscale"}.get(choice, "focused")
+ 
+    print(f"DEBUG: choice='{choice}' -> mode='{mode}'")
     print(f"Running {mode} benchmark...")
     print(f"Results will be organized in: {BASE_OUTPUT_DIR}")
-    
+ 
     if mode == "comprehensive":
         print("DEBUG: Calling run_comprehensive_benchmark()")
         run_comprehensive_benchmark()
@@ -416,8 +577,15 @@ if __name__ == "__main__":
     elif mode == "validate":
         print("DEBUG: Calling test_sparse_only()")
         test_sparse_only()
+    elif mode == "phase_diagram":
+        print("DEBUG: Calling run_phase_diagram_sweep()")
+        run_phase_diagram_sweep()
+    elif mode == "multiscale":
+        print("DEBUG: Calling run_multiscale_phase_sweep()")
+        run_multiscale_phase_sweep()
     else:
         print(f"DEBUG: Invalid mode '{mode}'. Running focused benchmark.")
         run_focused_benchmark()
-    
+ 
     print("Benchmark complete!")
+
