@@ -217,3 +217,4 @@ backend/utils/embeddings_cache.json
 backend/utils/sdm_chat_facts_cache.json
 data/
 backend/core/sdm_rs/target/
+.vscode/
