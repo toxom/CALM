@@ -36,10 +36,18 @@ class PatternRecall(BaseModel):
     mode: Literal["binary", "ternary"] = Field(default="ternary")
 
 class HybridResponse(BaseModel):
-    """Hybrid System 1 + System 2 response"""
+    """Hybrid SDM + LLM response"""
     system1_result: Optional[Dict[str, Any]] = None  # Fast SDM recall
     system2_result: Optional[str] = None  # LLM reasoning
     combined_answer: str
     processing_time_ms: float
     used_sdm: bool
     used_llm: bool
+
+class LLMRequest(BaseModel):
+    query: str = Field(..., description="User query or prompt")
+    use_sdm: bool = Field(default=True)
+    use_llm: bool = Field(default=True)
+    sdm_threshold: float = Field(default=0.5, ge=0.0, le=1.0)
+    mode: Literal["binary", "ternary"] = Field(default="binary")
+    model: Optional[str] = Field(default=None, description="Ollama model to use")

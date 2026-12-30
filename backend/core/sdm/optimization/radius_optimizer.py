@@ -1,15 +1,43 @@
 # backend/core/sdm/optimization/radius_optimizer.py
+"""
+Radius optimization for SDM agents.
+
+BUG FIXED (this version): the original default metric, MATCH_RATIO,
+scores full-vector equality (np.mean(pattern == retrieved)). For sparse
+patterns (w active bits out of n, e.g. 31/1024), the vast majority of
+positions are background zeros on both sides -- an SDM instance that
+returns a completely empty (all-zero) output for every query still
+scores ~97% under MATCH_RATIO, since it correctly "predicts" zero at
+every background position. Confirmed empirically: brute-force search
+over r=20..200 against a real SparseDistributedMemory found MATCH_RATIO
+nearly flat (0.9697-0.9713) across the entire range and "optimized" to
+a radius producing a near-empty output with a reported score of 1.0 --
+the metric was rewarding retrieval failure.
+
+FIX: ACTIVE_BIT_RECALL/ACTIVE_BIT_PRECISION score only the pattern's
+active bits (same definition as capacity_experiment.py's
+compute_recall_metrics: recall = correctly-recovered active bits /
+true active bits; precision = correctly-recovered active bits /
+predicted active bits), which cannot be gamed by returning zeros. This
+is now the DEFAULT metric. MATCH_RATIO is kept available for anyone who
+explicitly wants full-vector match ratio, computing the same (flawed
+for this purpose) quantity as before -- it is not silently redefined,
+since that would be its own kind of dishonesty. RETRIEVAL_ACCURACY and
+INTERFERENCE_LEVEL, which internally relied on match_ratio as their
+"correctness" signal, have been switched to active_bit_recall
+internally for the same reason.
+"""
 
 import numpy as np
 from typing import List, Dict, Tuple, Optional, Callable
 from enum import Enum
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+import warnings
 
 class OptimizationStrategy(Enum):
     """Different optimization strategies for radius selection"""
     BRUTE_FORCE = "brute_force"
-    GENETIC_ALGORITHM = "genetic_algorithm" 
+    GENETIC_ALGORITHM = "genetic_algorithm"
     GRADIENT_DESCENT = "gradient_descent"
     SIMULATED_ANNEALING = "simulated_annealing"
     SWARM_CONSENSUS = "swarm_consensus"
@@ -17,11 +45,30 @@ class OptimizationStrategy(Enum):
 
 class PerformanceMetric(Enum):
     """Performance metrics for optimization"""
-    MATCH_RATIO = "match_ratio"
+    ACTIVE_BIT_RECALL = "active_bit_recall"      # default, correct for sparse patterns
+    ACTIVE_BIT_PRECISION = "active_bit_precision"
+    MATCH_RATIO = "match_ratio"                  # kept for explicit use; misleading for sparse patterns, see module docstring
     ACTIVATION_RATE = "activation_rate"
     INTERFERENCE_LEVEL = "interference_level"
     RETRIEVAL_ACCURACY = "retrieval_accuracy"
     COMPUTATIONAL_EFFICIENCY = "computational_efficiency"
+
+
+def _active_bit_recall_precision(pattern: np.ndarray, retrieved: np.ndarray) -> Tuple[float, float]:
+    """Same definition as capacity_experiment.py's compute_recall_metrics
+    active_bit_recall/active_bit_precision -- duplicated here rather than
+    imported, since core/ importing from utils/ would invert the
+    intended module layering. Keep these two definitions in sync if
+    either changes."""
+    true_active = pattern == 1
+    pred_active = retrieved == 1
+    n_true_active = int(np.sum(true_active))
+    n_pred_active = int(np.sum(pred_active))
+    n_correct = int(np.sum(true_active & pred_active))
+    recall = n_correct / n_true_active if n_true_active > 0 else 0.0
+    precision = n_correct / n_pred_active if n_pred_active > 0 else 0.0
+    return recall, precision
+
 
 class RadiusOptimizer:
     """Optimize access radius across single or multiple SDM agents"""
@@ -32,7 +79,7 @@ class RadiusOptimizer:
         self.best_parameters = {}
         
     def optimize_single_agent(self, sdm_agent, patterns: List[np.ndarray], 
-                            metric: PerformanceMetric = PerformanceMetric.MATCH_RATIO,
+                            metric: PerformanceMetric = PerformanceMetric.ACTIVE_BIT_RECALL,
                             radius_range: Tuple[int, int] = None) -> Dict:
         """
         Optimize radius for a single SDM agent
@@ -40,12 +87,23 @@ class RadiusOptimizer:
         Args:
             sdm_agent: SDM agent to optimize
             patterns: List of test patterns
-            metric: Performance metric to optimize
+            metric: Performance metric to optimize. Defaults to
+                ACTIVE_BIT_RECALL -- see module docstring for why
+                MATCH_RATIO is not a safe default for sparse patterns.
             radius_range: (min_radius, max_radius) search range
             
         Returns:
             Dictionary with optimization results
         """
+        if metric == PerformanceMetric.MATCH_RATIO:
+            warnings.warn(
+                "PerformanceMetric.MATCH_RATIO scores full-vector equality, which is "
+                "dominated by background zeros for sparse patterns and can reward "
+                "near-empty (failed) retrieval. Prefer ACTIVE_BIT_RECALL unless you "
+                "specifically need full-vector match ratio. See module docstring.",
+                stacklevel=2,
+            )
+
         if radius_range is None:
             radius_range = (1, sdm_agent.vector_dim // 2)
         
@@ -200,7 +258,11 @@ class RadiusOptimizer:
         sdm_agent.access_radius = radius
         
         try:
-            if metric == PerformanceMetric.MATCH_RATIO:
+            if metric == PerformanceMetric.ACTIVE_BIT_RECALL:
+                return self._calculate_active_bit_recall(sdm_agent, patterns)
+            elif metric == PerformanceMetric.ACTIVE_BIT_PRECISION:
+                return self._calculate_active_bit_precision(sdm_agent, patterns)
+            elif metric == PerformanceMetric.MATCH_RATIO:
                 return self._calculate_match_ratio(sdm_agent, patterns)
             elif metric == PerformanceMetric.ACTIVATION_RATE:
                 return self._calculate_activation_rate(sdm_agent, patterns)
@@ -209,13 +271,42 @@ class RadiusOptimizer:
             elif metric == PerformanceMetric.RETRIEVAL_ACCURACY:
                 return self._calculate_retrieval_accuracy(sdm_agent, patterns)
             else:
-                return self._calculate_match_ratio(sdm_agent, patterns)
+                return self._calculate_active_bit_recall(sdm_agent, patterns)
         finally:
             # Restore original radius
             sdm_agent.access_radius = original_radius
-    
+
+    def _calculate_active_bit_recall(self, sdm_agent, patterns: List[np.ndarray]) -> float:
+        """Average active-bit recall -- the corrected default metric. Cannot
+        be gamed by an SDM instance that returns near-empty output, unlike
+        full-vector match_ratio (see module docstring)."""
+        recalls = []
+        for pattern in patterns:
+            sdm_agent.write(pattern, strength=1)
+            retrieved, _confidence = sdm_agent.read(pattern)
+            recall, _precision = _active_bit_recall_precision(pattern, retrieved)
+            recalls.append(recall)
+        return float(np.mean(recalls))
+
+    def _calculate_active_bit_precision(self, sdm_agent, patterns: List[np.ndarray]) -> float:
+        """Average active-bit precision -- complementary to recall; a radius
+        that activates far too many locations can inflate recall while
+        precision collapses (predicting far more active bits than are
+        actually correct), so the two together are more informative than
+        either alone."""
+        precisions = []
+        for pattern in patterns:
+            sdm_agent.write(pattern, strength=1)
+            retrieved, _confidence = sdm_agent.read(pattern)
+            _recall, precision = _active_bit_recall_precision(pattern, retrieved)
+            precisions.append(precision)
+        return float(np.mean(precisions))
+
     def _calculate_match_ratio(self, sdm_agent, patterns: List[np.ndarray]) -> float:
-        """Calculate average match ratio for patterns"""
+        """Full-vector match ratio. Kept for anyone who explicitly wants
+        it, computing the actual quantity honestly rather than silently
+        redefining it -- but see module docstring for why this is
+        misleading as an optimization objective for sparse patterns."""
         match_ratios = []
         
         for pattern in patterns:
@@ -248,7 +339,9 @@ class RadiusOptimizer:
         return np.mean(activation_rates)
     
     def _calculate_interference_level(self, sdm_agent, patterns: List[np.ndarray]) -> float:
-        """Calculate interference between patterns"""
+        """Calculate interference between patterns, using active-bit recall
+        as the correctness signal (was full-vector match_ratio -- same
+        fix as _calculate_active_bit_recall, see module docstring)."""
         if len(patterns) < 2:
             return 0.0
         
@@ -260,23 +353,26 @@ class RadiusOptimizer:
         total_degradation = 0.0
         for i, pattern in enumerate(patterns):
             retrieved, confidence = sdm_agent.read(pattern)
-            match_ratio = np.mean(pattern == retrieved)
-            degradation = 1.0 - match_ratio
+            recall, _precision = _active_bit_recall_precision(pattern, retrieved)
+            degradation = 1.0 - recall
             total_degradation += degradation
         
         return total_degradation / len(patterns)
     
     def _calculate_retrieval_accuracy(self, sdm_agent, patterns: List[np.ndarray]) -> float:
-        """Calculate overall retrieval accuracy including confidence"""
+        """Calculate overall retrieval accuracy including confidence, using
+        active-bit recall as the correctness signal (was full-vector
+        match_ratio -- same fix as _calculate_active_bit_recall, see
+        module docstring)."""
         accuracies = []
         
         for pattern in patterns:
             sdm_agent.write(pattern, strength=1)
             retrieved, confidence = sdm_agent.read(pattern)
             
-            match_ratio = np.mean(pattern == retrieved)
+            recall, _precision = _active_bit_recall_precision(pattern, retrieved)
             # Weight by confidence
-            weighted_accuracy = match_ratio * confidence
+            weighted_accuracy = recall * confidence
             accuracies.append(weighted_accuracy)
         
         return np.mean(accuracies)
@@ -290,14 +386,16 @@ class SwarmRadiusOptimizer:
         self.max_iterations = 10
         
     def optimize_radius_across_swarm(self, agents: List, patterns: List[np.ndarray],
-                                   metric: PerformanceMetric = PerformanceMetric.MATCH_RATIO) -> Dict:
+                                   metric: PerformanceMetric = PerformanceMetric.ACTIVE_BIT_RECALL) -> Dict:
         """
         Optimize radius across multiple SDM agents
         
         Args:
             agents: List of SDM agents
             patterns: List of test patterns  
-            metric: Performance metric to optimize
+            metric: Performance metric to optimize. Defaults to
+                ACTIVE_BIT_RECALL, matching RadiusOptimizer's corrected
+                default (see module docstring).
             
         Returns:
             Dictionary with swarm optimization results

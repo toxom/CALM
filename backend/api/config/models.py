@@ -16,11 +16,10 @@ class SystemMode(BaseModel):
     
 class MemoryParameters(BaseModel):
     """Memory hyperparameters"""
-    vector_dim: int = Field(default=128, ge=8, le=2048, description="Vector dimension")
+    vector_dim: int = Field(default=768, ge=8, le=2048, description="Vector dimension") 
     num_locations: int = Field(default=1000, ge=100, le=10000, description="Number of memory locations")
-    access_radius: int = Field(default=25, ge=1, description="Hamming/Ternary distance threshold")
+    access_radius: int = Field(default=24, ge=1, description="Hamming/Ternary distance threshold") 
     target_sparsity: float = Field(default=0.03, ge=0.01, le=0.5, description="Target pattern sparsity")
-
 class EmbeddingConfig(BaseModel):
     model: str = Field(
         default="nomic-embed-text",

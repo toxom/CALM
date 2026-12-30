@@ -10,18 +10,27 @@ import logging
 
 logger = logging.getLogger(__name__)
 class SparseDistributedMemory:
-    def __init__(self, vector_dim=1024, num_locations=1000, access_radius=100):
+    def __init__(self, vector_dim=1024, num_locations=1000, access_radius=100,
+                 enforce_min_activation=True):
         """
         Enhanced SDM with better sparsity control and analysis capabilities.
-        
+
         Args:
             vector_dim: Dimensionality of binary vectors.
             num_locations: Number of hard memory locations.
             access_radius: Max Hamming distance to activate locations.
+            enforce_min_activation: If True (default, matches existing
+                production behavior), writes always activate at least 3
+                locations even when none are within access_radius. Set
+                False for experiments measuring behavior as a clean
+                function of access_radius -- with the floor on, small-r
+                or low-cohesion measurements are silently propped up by
+                the fallback rather than reflecting radius alone.
         """
         self.vector_dim = vector_dim
         self.num_locations = num_locations
         self.access_radius = access_radius
+        self.enforce_min_activation = enforce_min_activation
 
         # Initialize random fixed hard locations (addresses)
         self.addresses = self._generate_addresses(target_sparsity=0.03)
@@ -29,11 +38,11 @@ class SparseDistributedMemory:
         self.memory = np.zeros((num_locations, vector_dim), dtype=int)
         # Track access counts for each location
         self.access_counts = np.zeros(num_locations, dtype=int)
-        
+
         # Statistics tracking
         self.write_stats = []
         self.read_stats = []
-
+        
     def _generate_addresses(self, target_sparsity=0.03):
         """
         Generate random binary addresses with specified sparsity.
@@ -76,8 +85,9 @@ class SparseDistributedMemory:
             dist = self._hamming_distance(input_vector, addr)
             min_distance = min(min_distance, dist)
             max_distance = max(max_distance, dist)
-            
-            if dist <= self.access_radius or len(activated_locations) < 3:
+ 
+            floor_applies = self.enforce_min_activation and len(activated_locations) < 3
+            if dist <= self.access_radius or floor_applies:
                 activated_locations.append(i)
                 self.access_counts[i] += 1
                 
