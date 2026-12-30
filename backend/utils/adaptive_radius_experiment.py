@@ -77,8 +77,8 @@ import numpy as np
 sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parent.parent))
 
-from SDMPreMark import get_csv_output_path  # noqa: E402
-from core.sdm.memory import SparseDistributedMemory, child_rng  # noqa: E402
+from SDMPreMark import get_csv_output_path, write_manifest  # noqa: E402
+from core.sdm.memory import SparseDistributedMemory, child_rng, sparse_weight  # noqa: E402
 from core.sdm.adaptive_radius import AdaptiveRadiusSDM  # noqa: E402
 from core.sdm.cluster_utils import generate_clustered_patterns  # noqa: E402
 from capacity_experiment import compute_recall_metrics, _summarize  # noqa: E402
@@ -247,6 +247,13 @@ def run_sweep(
 
         duration = time.perf_counter() - start_time
         print(f"\nSweep complete in {duration:.1f}s -> {csv_output_path}")
+        write_manifest(csv_output_path, "adaptive_radius/sweep", {
+            "vector_dim": vector_dim, "num_locations": num_locations, "w": w,
+            "item_counts": item_counts, "noise_levels": noise_levels, "cohesion": cohesion,
+            "r_max": r_max, "r_min": r_min, "beta": beta, "n_trials": n_trials,
+            "seed": seed, "enforce_min_activation": False,
+            "address_weight": sparse_weight(vector_dim, 0.03),
+        }, duration)
 
     return csv_output_path
 
