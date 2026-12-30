@@ -51,8 +51,8 @@ import numpy as np
 sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parent.parent))
 
-from SDMPreMark import get_csv_output_path  # noqa: E402  (reuse existing CSV convention)
-from core.sdm.memory import SparseDistributedMemory, child_rng  # noqa: E402
+from SDMPreMark import get_csv_output_path, write_manifest  # noqa: E402  (reuse existing CSV convention)
+from core.sdm.memory import SparseDistributedMemory, child_rng, sparse_weight  # noqa: E402
 from core.sdm.cluster_utils import (  # noqa: E402
     generate_reference_pattern,
     generate_clustered_patterns,
@@ -282,6 +282,12 @@ def run_capacity_sweep(
 
         duration = time.perf_counter() - start_time
         print(f"\nSweep complete in {duration:.1f}s -> {csv_output_path}")
+        write_manifest(csv_output_path, "capacity/capacity_sweep", {
+            "vector_dim": vector_dim, "num_locations": num_locations, "item_counts": item_counts, "cohesion_values": cohesion_values, "r_values": r_values, "num_clusters_values": num_clusters_values,
+            "cross_cohesion": cross_cohesion, "n_trials": n_trials, "failure_threshold": failure_threshold,
+            "seed": seed, "enforce_min_activation": False,
+            "address_weight": sparse_weight(vector_dim, 0.03), "pattern_weight": round(vector_dim * 0.03),
+        }, duration)
 
     return csv_output_path
 
@@ -394,6 +400,12 @@ def run_percluster_sweep(
 
         duration = time.perf_counter() - start_time
         print(f"\nSweep complete in {duration:.1f}s -> {csv_output_path}")
+        write_manifest(csv_output_path, "capacity/percluster_sweep", {
+            "vector_dim": vector_dim, "num_locations": num_locations, "per_cluster_values": per_cluster_values, "num_clusters_values": num_clusters_values, "cohesion_values": cohesion_values, "r_values": r_values,
+            "cross_cohesion": cross_cohesion, "n_trials": n_trials, "failure_threshold": failure_threshold,
+            "seed": seed, "enforce_min_activation": False,
+            "address_weight": sparse_weight(vector_dim, 0.03), "pattern_weight": round(vector_dim * 0.03),
+        }, duration)
 
     return csv_output_path
 
@@ -495,6 +507,12 @@ def run_scaled_locations_sweep(
 
         duration = time.perf_counter() - start_time
         print(f"\nSweep complete in {duration:.1f}s -> {csv_output_path}")
+        write_manifest(csv_output_path, "capacity/scaled_locations_sweep", {
+            "vector_dim": vector_dim, "base_locations_per_cluster": base_locations_per_cluster, "per_cluster_values": per_cluster_values, "num_clusters_values": num_clusters_values, "cohesion_values": cohesion_values, "r_values": r_values,
+            "cross_cohesion": cross_cohesion, "n_trials": n_trials, "failure_threshold": failure_threshold,
+            "seed": seed, "enforce_min_activation": False,
+            "address_weight": sparse_weight(vector_dim, 0.03), "pattern_weight": round(vector_dim * 0.03),
+        }, duration)
 
     return csv_output_path
 
