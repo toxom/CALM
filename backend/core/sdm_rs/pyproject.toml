@@ -1,0 +1,18 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "sdm-core"
+version = "0.1.0"
+description = "Rust engine for clustered-SDM capacity/interference experiments (R3 paper)"
+requires-python = ">=3.9"
+
+[tool.maturin]
+module-name = "sdm_core"
+features = ["pyo3/extension-module"]
+
+# Build from the CALM venv with:
+#   cd backend/core/sdm_rs
+#   maturin develop --release
+# This installs `sdm_core` directly into the active venv, same one FastAPI runs in.
