@@ -1,0 +1,53 @@
+{
+  "experiment": "e04_bit_type_split",
+  "csv": "bit_type_split_001_e04_20261230_221414.csv",
+  "commit": "e15a0dbe6066730872c372a170718bb628644e1f",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.11.5",
+  "numpy": "2.4.5",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "gammas": [
+      0.5,
+      0.7,
+      0.9
+    ],
+    "r_values": [
+      56,
+      58,
+      60
+    ],
+    "k_values": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "seeds": 20,
+    "enforce_min_activation": false,
+    "address_weight": 31,
+    "pattern_weight": 31,
+    "criterion": "seed-mean recall crosses 0.5, linear interpolation over k_c",
+    "k_dist_star": {
+      "0.5_56": 7.017,
+      "0.5_58": 3.741,
+      "0.5_60": 2.47,
+      "0.7_56": 4.264,
+      "0.7_58": 3.0,
+      "0.7_60": 2.325,
+      "0.9_56": 2.578,
+      "0.9_58": 2.313,
+      "0.9_60": 2.119
+    }
+  },
+  "seconds": 69.1,
+  "written": "2026-12-30T22:15:23"
+}
