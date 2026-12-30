@@ -139,7 +139,7 @@ def main():
     base = f"overlap_exact_{num:03d}_baseline_{stamp}"
     keys = ["w_addr", "w_pat", "r", "n11", "gamma", "p_x", "O", "O_independent"] + (["O_rust"] if any("O_rust" in x for x in rows) else [])
     with open(out / f"{base}.csv", "w", newline="") as f:
-        wr = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore")
+        wr = csv.DictWriter(f, fieldnames=keys, extrasaction="ignore", lineterminator="\n")
         wr.writeheader()
         wr.writerows(rows)
     manifest = dict(experiment="E-01", commit=git_commit(), n=N, configs=CONFIGS, r_range=[R_RANGE.start, R_RANGE.stop - 1],
