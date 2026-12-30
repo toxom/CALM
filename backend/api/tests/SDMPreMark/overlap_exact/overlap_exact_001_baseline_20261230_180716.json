@@ -1,0 +1,28 @@
+{
+  "experiment": "E-01",
+  "commit": "508cc5c",
+  "n": 1024,
+  "configs": [
+    [
+      30,
+      30
+    ],
+    [
+      31,
+      31
+    ],
+    [
+      30,
+      31
+    ]
+  ],
+  "r_range": [
+    48,
+    64
+  ],
+  "samples": 200000,
+  "seed": 0,
+  "rust_compared": true,
+  "monotonicity_violations": 0,
+  "seconds": 67.3
+}
