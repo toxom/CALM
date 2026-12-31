@@ -1,0 +1,35 @@
+{
+  "experiment": "real_embedding_item_count_sweep",
+  "csv": "real_embedding_011_live_unrelated_item_count_sweep_20270101_013829.csv",
+  "commit": "9694d6ad67ac553e111acdedf9aead7fc7dc0b5b",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.11.5",
+  "numpy": "2.4.5",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "item_counts": [
+      30
+    ],
+    "r_values": [
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58
+    ],
+    "n_trials": 20,
+    "failure_threshold": 0.9,
+    "seed": 0,
+    "enforce_min_activation": false,
+    "run_description": "live_unrelated_item_count_sweep"
+  },
+  "seconds": 30.7,
+  "written": "2027-01-01T01:39:00"
+}
