@@ -61,8 +61,8 @@ import numpy as np
 sys.path.append(str(Path(__file__).parent))
 sys.path.append(str(Path(__file__).parent.parent))
 
-from SDMPreMark import get_csv_output_path  # noqa: E402
-from core.sdm.memory import SparseDistributedMemory  # noqa: E402
+from SDMPreMark import get_csv_output_path, write_manifest  # noqa: E402
+from core.sdm.memory import SparseDistributedMemory, child_rng  # noqa: E402
 from core.sdm.encoder import (  # noqa: E402
     RandomProjectionEncoder,
     fetch_ollama_embedding,
@@ -281,7 +281,7 @@ def build_encoded_clusters(embeddings_by_cluster: Dict[str, List[np.ndarray]],
 
 def run_validation(encoded_clusters: Dict[str, dict], vector_dim: int, num_locations: int,
                     r_values: Tuple[int, ...], n_trials: int, failure_threshold: float,
-                    run_description: str) -> str:
+                    run_description: str, seed: int = 0) -> str:
     """
     Write every real-embedding-derived pattern into a fresh
     SparseDistributedMemory at each tested radius, read everything back,
@@ -301,6 +301,7 @@ def run_validation(encoded_clusters: Dict[str, dict], vector_dim: int, num_locat
               f"(n={len(data['member_patterns'])} members)")
 
     csv_output_path = get_csv_output_path("real_embedding", run_description)
+    start_time = time.perf_counter()
 
     with open(csv_output_path, mode="w", newline="") as file:
         writer = csv.writer(file)
@@ -316,10 +317,11 @@ def run_validation(encoded_clusters: Dict[str, dict], vector_dim: int, num_locat
         for r in r_values:
             all_results = []
             all_confidences = []
-            for _ in range(n_trials):
+            for trial_idx in range(n_trials):
+                trial_rng = np.random.default_rng([seed, r, trial_idx])
                 sdm = SparseDistributedMemory(
                     vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
-                    enforce_min_activation=False,
+                    enforce_min_activation=False, seed=int(child_rng(trial_rng).integers(2**32)),
                 )
                 for pattern, _ref in all_pairs:
                     sdm.write(pattern)
@@ -342,6 +344,12 @@ def run_validation(encoded_clusters: Dict[str, dict], vector_dim: int, num_locat
             print(f"r={r:>3}  active_recall={s['mean_recall']:.3f}  distinguishing={dist_str}  "
                   f"frac_failure={s['frac_failure']:.3f}")
 
+    write_manifest(csv_output_path, "real_embedding_validation", {
+        "vector_dim": vector_dim, "num_locations": num_locations, "r_values": list(r_values),
+        "n_trials": n_trials, "failure_threshold": failure_threshold, "seed": seed,
+        "n_items": len(all_pairs), "n_clusters": len(encoded_clusters),
+        "enforce_min_activation": False, "run_description": run_description,
+    }, time.perf_counter() - start_time)
     print(f"\nResults -> {csv_output_path}")
     return csv_output_path
 
@@ -374,7 +382,8 @@ def frequency_vote_reference(member_patterns: List[np.ndarray], w: int) -> np.nd
 
 
 def run_diagnostic(encoded_clusters: Dict[str, dict], vector_dim: int, num_locations: int,
-                    r_values: Tuple[int, ...], n_trials: int, failure_threshold: float) -> None:
+                    r_values: Tuple[int, ...], n_trials: int, failure_threshold: float,
+                    seed: int = 0) -> None:
     """
     Prints PER-TRIAL mean recall at each radius, instead of the
     trial-averaged mean/std that run_validation reports. Averaging
@@ -394,9 +403,10 @@ def run_diagnostic(encoded_clusters: Dict[str, dict], vector_dim: int, num_locat
         print(f"\nr={r}  ({n_trials} individual trials, one line each):")
         trial_recalls = []
         for trial_idx in range(n_trials):
+            trial_rng = np.random.default_rng([seed, r, trial_idx])
             sdm = SparseDistributedMemory(
                 vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
-                enforce_min_activation=False,
+                enforce_min_activation=False, seed=int(child_rng(trial_rng).integers(2**32)),
             )
             for pattern, _ref in all_pairs:
                 sdm.write(pattern)
@@ -433,7 +443,8 @@ def run_diagnostic(encoded_clusters: Dict[str, dict], vector_dim: int, num_locat
 def run_single_cluster_item_count_sweep(embeddings: List[np.ndarray], encoder: RandomProjectionEncoder,
                                          item_counts: Tuple[int, ...], r_values: Tuple[int, ...],
                                          vector_dim: int, num_locations: int, n_trials: int,
-                                         failure_threshold: float, run_description: str) -> str:
+                                         failure_threshold: float, run_description: str,
+                                         seed: int = 0) -> str:
     """
     Real-embedding analogue of capacity_experiment.py's --cliff sweep:
     does the synthetic k_c*~=23 capacity cliff (Section 4.4) appear when
@@ -461,6 +472,7 @@ def run_single_cluster_item_count_sweep(embeddings: List[np.ndarray], encoder: R
     csv_output_path = get_csv_output_path("real_embedding", run_description)
     total_configs = len(item_counts) * len(r_values)
     print(f"Real single-cluster item-count sweep: {total_configs} configs x {n_trials} trials each")
+    start_time = time.perf_counter()
 
     with open(csv_output_path, mode="w", newline="") as file:
         writer = csv.writer(file)
@@ -488,10 +500,11 @@ def run_single_cluster_item_count_sweep(embeddings: List[np.ndarray], encoder: R
                 config_idx += 1
                 all_results = []
                 all_confidences = []
-                for _ in range(n_trials):
+                for trial_idx in range(n_trials):
+                    trial_rng = np.random.default_rng([seed, item_count, r, trial_idx])
                     sdm = SparseDistributedMemory(
                         vector_dim=vector_dim, num_locations=num_locations, access_radius=r,
-                        enforce_min_activation=False,
+                        enforce_min_activation=False, seed=int(child_rng(trial_rng).integers(2**32)),
                     )
                     for pattern, _ref in pairs:
                         sdm.write(pattern)
@@ -515,6 +528,11 @@ def run_single_cluster_item_count_sweep(embeddings: List[np.ndarray], encoder: R
                       f"cohesion={mean_cohesion:.3f} -> active_recall={s['mean_recall']:.3f} "
                       f"distinguishing={dist_str} frac_failure={s['frac_failure']:.3f}")
 
+    write_manifest(csv_output_path, "real_embedding_item_count_sweep", {
+        "vector_dim": vector_dim, "num_locations": num_locations, "item_counts": list(item_counts),
+        "r_values": list(r_values), "n_trials": n_trials, "failure_threshold": failure_threshold,
+        "seed": seed, "enforce_min_activation": False, "run_description": run_description,
+    }, time.perf_counter() - start_time)
     print(f"\nResults -> {csv_output_path}")
     return csv_output_path
 
@@ -595,9 +613,12 @@ if __name__ == "__main__":
     parser.add_argument("--w", type=int, default=31)
     parser.add_argument("--r-values", type=int, nargs="+", default=[51, 53])
     parser.add_argument("--n-trials", type=int, default=5)
+    parser.add_argument("--seed", type=int, default=0,
+                         help="Seed for the offline-check embeddings and for the hard-location "
+                              "addresses of every SDM trial (I-72). Same seed, same output.")
     args = parser.parse_args()
 
-    rng = np.random.default_rng(0)
+    rng = np.random.default_rng(args.seed)
 
     if args.item_count_sweep or args.position_reliability:
         text_pool = {"cliff_test": UNRELATED_CLUSTER_TEXTS if args.unrelated else SINGLE_CLUSTER_TEXTS}
@@ -643,7 +664,7 @@ if __name__ == "__main__":
     print(f"Building centering reference mean from {len(reference_pool_texts)} texts "
           f"spanning all text sets in this file (not just the pool under test)...")
     if args.offline_check:
-        ref_rng = np.random.default_rng(1)  # different seed from the main synthesis, doesn't matter which
+        ref_rng = np.random.default_rng(args.seed + 1)  # different stream from the main synthesis
         ref_embeddings_dict = synthesize_fake_embeddings(
             {"reference_pool": reference_pool_texts}, embedding_dim=embedding_dim, rng=ref_rng,
         )
@@ -675,6 +696,7 @@ if __name__ == "__main__":
             n_trials=args.n_trials,
             failure_threshold=0.9,
             run_description=f"{run_desc}_{'unrelated_' if args.unrelated else ''}item_count_sweep",
+            seed=args.seed,
         )
     elif args.position_reliability:
         from core.sdm.cluster_utils import generate_clustered_patterns
@@ -700,7 +722,7 @@ if __name__ == "__main__":
         analyze_position_reliability(real_members, alt_reference, label="REAL cluster (majority-vote reference)")
 
         # Matched-cohesion synthetic comparison, same n_members and w
-        synth_rng = np.random.default_rng(0)
+        synth_rng = np.random.default_rng(args.seed)
         synth_reference, synth_members = generate_clustered_patterns(
             args.vector_dim, args.w, real_cohesion, len(real_members), rng=synth_rng,
         )
@@ -720,6 +742,7 @@ if __name__ == "__main__":
                 r_values=tuple(args.r_values),
                 n_trials=args.n_trials,
                 failure_threshold=0.9,
+                seed=args.seed,
             )
         else:
             run_validation(
@@ -730,4 +753,5 @@ if __name__ == "__main__":
                 n_trials=args.n_trials,
                 failure_threshold=0.9,
                 run_description=run_desc,
+                seed=args.seed,
             )
