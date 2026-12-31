@@ -1,0 +1,30 @@
+{
+  "experiment": "e11_variance",
+  "csv": "variance_001_e11_20261231_231944.csv",
+  "commit": "3e5a3af0cf2b22cc94fea1dc4d1853fb613e64c6",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "k_c": 8,
+    "gammas": [
+      0.5,
+      0.7,
+      0.9
+    ],
+    "r_values": [
+      56,
+      58,
+      60
+    ],
+    "seeds": 20,
+    "enforce_min_activation": false,
+    "read": "weighted=False",
+    "iteration": 2
+  },
+  "seconds": 14.0,
+  "written": "2026-12-31T23:19:58"
+}
