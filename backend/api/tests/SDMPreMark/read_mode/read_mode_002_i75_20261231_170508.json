@@ -1,0 +1,39 @@
+{
+  "experiment": "i75_read_mode",
+  "csv": "read_mode_002_i75_20261231_170508.csv",
+  "commit": "963d5cc3719e185c1c1758bf14d312de4905658e",
+  "working_tree_dirty": true,
+  "sdm_core_version": "0.1.0",
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "params": {
+    "seeds": 20,
+    "gammas": [
+      0.5,
+      0.7,
+      0.9
+    ],
+    "r": [
+      56,
+      58,
+      60
+    ],
+    "k_c": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "n": 1024,
+    "locations": 1000,
+    "w": 31
+  },
+  "seconds": 142.0,
+  "written": "2026-12-31T17:07:31"
+}
