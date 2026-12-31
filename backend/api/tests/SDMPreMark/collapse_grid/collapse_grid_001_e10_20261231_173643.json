@@ -1,0 +1,72 @@
+{
+  "experiment": "e10_collapse_grid",
+  "csv": "collapse_grid_001_e10_20261231_173643.csv",
+  "commit": "e08d20c0ccb931aba7cad087c0aa97e59183bf15",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "grid_C1": {
+      "56": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24
+      ],
+      "58": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "60": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    "grid_C4": {
+      "56": [
+        12,
+        16,
+        20,
+        24
+      ]
+    },
+    "cohesion": 0.0,
+    "cross_cohesion": 0.05,
+    "seeds": 20,
+    "collapse_criterion": "mean active-bit recall crosses 0.5, linear interpolation",
+    "enforce_min_activation": false,
+    "address_weight": 31,
+    "pattern_weight": 31,
+    "k_star_gen": {
+      "56": 17.664,
+      "58": 5.422,
+      "60": 2.72
+    }
+  },
+  "seconds": 87.4,
+  "written": "2026-12-31T17:38:10"
+}
