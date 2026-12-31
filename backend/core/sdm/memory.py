@@ -139,12 +139,15 @@ class SparseDistributedMemory:
         })
         
         return len(activated_locations)
-    def read(self, query_vector):
+    def read(self, query_vector, weighted=True):
         """
         Recall from memory by weighted sum of nearby locations.
         
         Args:
             query_vector: binary numpy array (0/1)
+            weighted: if True (default, unchanged behaviour) each activated
+                location is weighted by 1/(1+d); if False the counters are
+                summed unweighted, which is the readout the sum Sigma assumes.
         Returns:
             output_vector: binary numpy array (0/1)
             confidence: measure of retrieval confidence
@@ -163,7 +166,10 @@ class SparseDistributedMemory:
             return np.zeros(self.vector_dim, dtype=int), 0.0
 
         # Weight by inverse distance (closer = higher weight)
-        weights = np.array([1.0 / (1.0 + d) for d in distances])
+        if weighted:
+            weights = np.array([1.0 / (1.0 + d) for d in distances])
+        else:
+            weights = np.ones(len(distances))
         weights = weights / np.sum(weights)  # Normalize
         
         # Weighted sum of activated memory locations
