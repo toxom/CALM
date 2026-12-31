@@ -54,15 +54,16 @@ def main():
     ap.add_argument("--compare", default=None)
     args = ap.parse_args()
     if args.compare:
-        import pandas as pd
-        d = pd.read_csv(args.compare)
+        import csv
+        with open(args.compare, newline="") as f:
+            rows = [r for r in csv.DictReader(f) if int(r["item_count"]) == args.n]
         print(f"  r   H_pred  predicted  measured   diff   (address weight {args.wa}, pattern weight {args.w}, N = {args.n})")
         diffs = []
-        for _, row in d[d.item_count == args.n].iterrows():
-            r = int(row.r)
+        for row in rows:
+            r, rec = int(row["r"]), float(row["mean_active_recall"])
             _, h, _, p = predict(args.wa, args.w, r, args.n)
-            diffs.append(abs(row.mean_active_recall - p))
-            print(f"{r:>4} {h:>8.1f} {p:>9.3f} {row.mean_active_recall:>9.3f} {row.mean_active_recall - p:>+7.3f}")
+            diffs.append(abs(rec - p))
+            print(f"{r:>4} {h:>8.1f} {p:>9.3f} {rec:>9.3f} {rec - p:>+7.3f}")
         print(f"radii within 0.10: {sum(x <= 0.10 for x in diffs)} of {len(diffs)}; largest difference {max(diffs):.3f}")
     else:
         print(f"address weight {args.wa}, pattern weight {args.w}, N = {args.n}")
