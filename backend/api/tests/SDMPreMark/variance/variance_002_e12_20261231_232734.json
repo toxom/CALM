@@ -1,0 +1,33 @@
+{
+  "experiment": "e12_other_clusters",
+  "csv": "variance_002_e12_20261231_232734.csv",
+  "commit": "9b76c406e6000e3db0c93b017d577b836531e821",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "k_c": 4,
+    "gammas": [
+      0.5,
+      0.7,
+      0.9
+    ],
+    "r_values": [
+      56,
+      58
+    ],
+    "cluster_counts": [
+      2,
+      4
+    ],
+    "cross_cohesion": 0.05,
+    "seeds": 20,
+    "enforce_min_activation": false,
+    "read": "weighted=False"
+  },
+  "seconds": 24.8,
+  "written": "2026-12-31T23:27:59"
+}
