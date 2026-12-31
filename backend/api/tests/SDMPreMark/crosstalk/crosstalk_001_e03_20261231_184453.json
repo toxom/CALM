@@ -1,0 +1,123 @@
+{
+  "experiment": "e03_crosstalk",
+  "csv": "crosstalk_001_e03_20261231_184453.csv",
+  "commit": "84d42968aa0275a88e8cee098c4ce5f9d136157a",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.11.5",
+  "numpy": "2.4.5",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "gammas": [
+      0.5,
+      0.7,
+      0.9
+    ],
+    "r_values": [
+      56,
+      58,
+      60
+    ],
+    "k_c": 8,
+    "seeds": 20,
+    "enforce_min_activation": false,
+    "address_weight": 31,
+    "pattern_weight": 31,
+    "predictions": {
+      "0.5_56": {
+        "O_exact": 0.1754,
+        "O_pair": 0.1662,
+        "O_meanfield": 0.3306,
+        "shared_exact": 11.1619,
+        "load_exact": 1.2277,
+        "load_pair": 1.1634,
+        "load_meanfield": 2.3145,
+        "activated": 63.6409
+      },
+      "0.5_58": {
+        "O_exact": 0.3738,
+        "O_pair": 0.3648,
+        "O_meanfield": 0.5215,
+        "shared_exact": 89.9749,
+        "load_exact": 2.6168,
+        "load_pair": 2.5533,
+        "load_meanfield": 3.6503,
+        "activated": 240.6831
+      },
+      "0.5_60": {
+        "O_exact": 0.6851,
+        "O_pair": 0.6801,
+        "O_meanfield": 0.7666,
+        "shared_exact": 424.7097,
+        "load_exact": 4.7955,
+        "load_pair": 4.7606,
+        "load_meanfield": 5.3663,
+        "activated": 619.9469
+      },
+      "0.7_56": {
+        "O_exact": 0.3241,
+        "O_pair": 0.3064,
+        "O_meanfield": 0.5108,
+        "shared_exact": 20.6234,
+        "load_exact": 2.2684,
+        "load_pair": 2.1449,
+        "load_meanfield": 3.5755,
+        "activated": 63.6409
+      },
+      "0.7_58": {
+        "O_exact": 0.5154,
+        "O_pair": 0.5,
+        "O_meanfield": 0.6697,
+        "shared_exact": 124.041,
+        "load_exact": 3.6076,
+        "load_pair": 3.5001,
+        "load_meanfield": 4.6879,
+        "activated": 240.6831
+      },
+      "0.7_60": {
+        "O_exact": 0.7632,
+        "O_pair": 0.7546,
+        "O_meanfield": 0.8472,
+        "shared_exact": 473.121,
+        "load_exact": 5.3421,
+        "load_pair": 5.282,
+        "load_meanfield": 5.9306,
+        "activated": 619.9469
+      },
+      "0.9_56": {
+        "O_exact": 0.6484,
+        "O_pair": 0.6339,
+        "O_meanfield": 0.792,
+        "shared_exact": 41.2664,
+        "load_exact": 4.539,
+        "load_pair": 4.4373,
+        "load_meanfield": 5.5441,
+        "activated": 63.6409
+      },
+      "0.9_58": {
+        "O_exact": 0.7717,
+        "O_pair": 0.7614,
+        "O_meanfield": 0.87,
+        "shared_exact": 185.7334,
+        "load_exact": 5.4018,
+        "load_pair": 5.3301,
+        "load_meanfield": 6.0897,
+        "activated": 240.6831
+      },
+      "0.9_60": {
+        "O_exact": 0.8984,
+        "O_pair": 0.8935,
+        "O_meanfield": 0.9443,
+        "shared_exact": 556.9879,
+        "load_exact": 6.2891,
+        "load_pair": 6.2546,
+        "load_meanfield": 6.6101,
+        "activated": 619.9469
+      }
+    },
+    "tolerance": "load within 2 SE of exact in >=8/9 and 3 SE in 9/9; above pair and below mean-field in 9/9"
+  },
+  "seconds": 6.9,
+  "written": "2026-12-31T18:45:00"
+}
