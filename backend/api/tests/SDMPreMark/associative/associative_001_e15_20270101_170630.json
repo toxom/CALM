@@ -1,0 +1,41 @@
+{
+  "experiment": "e15_associative_tests",
+  "csv": "associative_001_e15_20270101_170630.csv",
+  "commit": "5314b4226c77ed8990df31fa07b1bca09bfecd5c",
+  "working_tree_dirty": false,
+  "sdm_core_version": "0.1.0",
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "params": {
+    "vector_dim": 1024,
+    "num_locations": 1000,
+    "r_values": [
+      54,
+      56
+    ],
+    "seeds": 20,
+    "load_n": [
+      8,
+      16,
+      24,
+      32,
+      40,
+      48,
+      56,
+      64
+    ],
+    "embedding_model": "nomic-embed-text",
+    "measured_cohesion": 0.4688,
+    "address_weight": 31,
+    "pattern_weight": 31,
+    "enforce_min_activation": false,
+    "read": "default (weighted)",
+    "methods": [
+      "sdm",
+      "knn_code",
+      "knn_emb"
+    ]
+  },
+  "seconds": 390.9,
+  "written": "2027-01-01T17:06:30"
+}
