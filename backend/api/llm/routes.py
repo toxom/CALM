@@ -2,6 +2,8 @@
 from fastapi import APIRouter, HTTPException
 from typing import Dict, Optional
 from backend.core.config_state import get_config
+from sklearn.manifold import MDS
+from sklearn.cluster import AgglomerativeClustering
 import numpy as np
 import hashlib
 import time
@@ -406,37 +408,85 @@ async def clear_all_patterns():
     return {"success": True, "message": "All patterns and memory cleared"}
 
 
+def _similarity_layout(vectors, method="mds", threshold=0.7):
+    """Cosine similarity, average-linkage clusters and 2D coordinates for a (n, d) matrix."""
+    n = len(vectors)
+    norms = np.linalg.norm(vectors, axis=1)
+    norms[norms == 0] = 1.0
+    unit = vectors / norms[:, None]
+    sim = np.clip(unit @ unit.T, -1.0, 1.0)
+    dist = 1.0 - sim
+    np.fill_diagonal(dist, 0.0)
+
+    if n >= 2:
+        labels = AgglomerativeClustering(
+            n_clusters=None, metric="precomputed", linkage="average",
+            distance_threshold=threshold,
+        ).fit_predict(dist)
+    else:
+        labels = np.zeros(n, dtype=int)
+
+    if method == "pca" or n < 3:
+        pca = PCA(n_components=min(2, n))
+        coords = pca.fit_transform(vectors)
+        quality = pca.explained_variance_ratio_.tolist()
+    else:
+        mds = MDS(n_components=2, dissimilarity="precomputed", random_state=0,
+                  n_init=4, normalized_stress="auto")
+        coords = mds.fit_transform(dist)
+        quality = [float(mds.stress_)]
+    if coords.shape[1] == 1:
+        coords = np.hstack([coords, np.zeros((n, 1))])
+    return sim, labels, coords, quality
+
+
 @router.get("/patterns/embeddings")
-async def get_pattern_embeddings():
-    """Return PCA-reduced 2D coordinates for similarity cluster visualization"""
+async def get_pattern_embeddings(method: str = "mds", threshold: float = 0.7):
+    """2D layout, cluster ids and pairwise cosine similarity of the stored patterns.
+
+    method: "mds" (distances preserved, default) or "pca".
+    threshold: cluster cut on cosine distance (1 - similarity); 0.7 merges groups whose
+    average similarity is at least 0.3.
+    """
     if len(_pattern_storage) < 2:
         return {"points": [], "message": "Need at least 2 patterns for visualization"}
 
     pattern_ids = list(_pattern_storage.keys())
-    vectors = np.array([
-        _pattern_storage[pid]["vectors"]["ternary"]
-        for pid in pattern_ids
-    ], dtype=np.float32)
+    vectors = np.array([_pattern_storage[pid]["vectors"]["ternary"] for pid in pattern_ids],
+                       dtype=np.float32)
+    sim, labels, coords, quality = _similarity_layout(vectors, method, threshold)
 
-    n_components = min(2, len(pattern_ids))
-    pca = PCA(n_components=n_components)
-    coords = pca.fit_transform(vectors)
+    # relabel clusters by size (largest = 0), singletons share one "none" id (-1)
+    counts = np.bincount(labels)
+    order = np.argsort(-counts, kind="stable")
+    remap = {int(c): (i if counts[c] > 1 else -1) for i, c in enumerate(order)}
+    cluster = [remap[int(c)] for c in labels]
+    # compact cluster ids to 0..k-1
+    ids_used = sorted({c for c in cluster if c >= 0})
+    compact = {c: i for i, c in enumerate(ids_used)}
+    cluster = [compact.get(c, -1) for c in cluster]
 
+    idx = sorted(range(len(pattern_ids)), key=lambda i: (cluster[i] < 0, cluster[i], i))
     return {
+        "method": "pca" if (method == "pca" or len(pattern_ids) < 3) else "mds",
         "points": [
             {
                 "pattern_id": pid,
                 "text": _pattern_storage[pid]["text"],
                 "mode": _pattern_storage[pid].get("mode", "unknown"),
                 "x": float(coords[i][0]),
-                "y": float(coords[i][1]) if n_components > 1 else 0.0,
-                "timestamp": _pattern_storage[pid].get("timestamp", 0)
+                "y": float(coords[i][1]),
+                "cluster": cluster[i],
+                "timestamp": _pattern_storage[pid].get("timestamp", 0),
             }
             for i, pid in enumerate(pattern_ids)
         ],
-        "explained_variance": pca.explained_variance_ratio_.tolist()
+        "explained_variance": quality if (method == "pca" or len(pattern_ids) < 3) else [],
+        "stress": quality[0] if not (method == "pca" or len(pattern_ids) < 3) else None,
+        "similarity_order": [pattern_ids[i] for i in idx],
+        "similarity": [[round(float(sim[i][j]), 3) for j in idx] for i in idx],
+        "n_clusters": len(ids_used),
     }
-
 
 @router.get("/patterns/activations")
 async def get_pattern_activations():
@@ -467,7 +517,7 @@ async def get_pattern_activations():
             "text": data["text"],
             "mode": data.get("mode", "unknown"),
             "activated_count": len(activated),
-            "activated_locations": activated[:200],  # cap at 200 for payload size
+            "activated_locations": activated,   # was activated[:200]; at most num_locations ints per pattern
             "activation_rate": len(activated) / memory.num_locations
         })
 

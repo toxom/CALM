@@ -218,3 +218,6 @@ backend/utils/sdm_chat_facts_cache.json
 data/
 backend/core/sdm_rs/target/
 .vscode/
+
+# frontend source in app/src/lib (the lib/ rule above is for Python virtualenvs)
+!app/src/lib/
