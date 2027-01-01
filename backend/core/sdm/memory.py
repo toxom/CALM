@@ -30,7 +30,7 @@ def child_rng(rng):
 
 class SparseDistributedMemory:
     def __init__(self, vector_dim=1024, num_locations=1000, access_radius=100,
-                 enforce_min_activation=True, seed=None):
+                 enforce_min_activation=True, seed=None, target_sparsity=0.03):
         """
         Enhanced SDM with better sparsity control and analysis capabilities.
 
@@ -49,6 +49,9 @@ class SparseDistributedMemory:
                 draws fresh entropy, as before. An int makes the address
                 matrix reproducible; it is stored in self.seed so result
                 manifests can record it.
+            target_sparsity: Fraction of ones in each hard-location address
+                (default 0.03, the value that was hardcoded before). The
+                address weight is sparse_weight(vector_dim, target_sparsity).
         """
         self.seed = seed
         self._rng = np.random.default_rng(seed)
@@ -56,9 +59,10 @@ class SparseDistributedMemory:
         self.num_locations = num_locations
         self.access_radius = access_radius
         self.enforce_min_activation = enforce_min_activation
+        self.target_sparsity = target_sparsity
 
         # Initialize random fixed hard locations (addresses)
-        self.addresses = self._generate_addresses(target_sparsity=0.03)
+        self.addresses = self._generate_addresses(target_sparsity=target_sparsity)
         # Memory locations store integer counts per bit (for weighted sums)
         self.memory = np.zeros((num_locations, vector_dim), dtype=int)
         # Track access counts for each location
