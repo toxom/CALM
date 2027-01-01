@@ -127,7 +127,8 @@ def main():
 
     write_manifest(csv_path, "i75_read_mode",
                    {"seeds": args.seeds, "edge": args.edge, "gammas": list(GAMMAS), "r": list(R_VALUES),
-                    "k_c": list(K_VALUES), "n": N_DIM, "locations": NUM_LOCATIONS, "w": w},
+                    "k_c": list(K_VALUES), "n": N_DIM, "locations": NUM_LOCATIONS, "w": w,
+                    "enforce_min_activation": False},
                    seconds)
     print(f"\nResults: {csv_path}")
 

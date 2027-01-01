@@ -43,6 +43,12 @@ def write_manifest(csv_path, experiment, params, duration_s):
     except Exception:
         sdm_core_version = None
     commit, dirty = _git_state()
+    params = dict(params)
+    if "enforce_min_activation" not in params:
+        # The floor of 3 activated locations props up small-r results (I-74), so a
+        # manifest must say whether it was on; a missing entry is flagged.
+        params["enforce_min_activation"] = "NOT RECORDED"
+        print("WARNING: params did not record enforce_min_activation; manifest marks it NOT RECORDED")
     manifest = {
         "experiment": experiment,
         "csv": Path(csv_path).name,
